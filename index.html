@@ -387,7 +387,106 @@
 
   .delete-session:hover { color: var(--accent); }
 
+  /* Cardio styles */
+  .activity-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-left: 0.5rem;
+  }
+
+  .activity-tag.run { background: rgba(59,158,255,0.15); color: #3b9eff; }
+  .activity-tag.bike { background: rgba(245,166,35,0.15); color: #f5a623; }
+  .activity-tag.stairs { background: rgba(155,109,255,0.15); color: #9b6dff; }
+
+  .cardio-metric {
+    font-size: 1.1rem;
+    font-weight: 700;
+    white-space: nowrap;
+    margin-right: 1rem;
+  }
+
+  .cardio-metric.run { color: #3b9eff; }
+  .cardio-metric.bike { color: #f5a623; }
+  .cardio-metric.stairs { color: #9b6dff; }
+
+  .type-toggle {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .type-toggle button {
+    flex: 1;
+    border-radius: 0;
+    background: var(--input-bg);
+    color: var(--text-muted);
+    border: none;
+    padding: 0.6rem 1.2rem;
+    font-size: 0.9rem;
+  }
+
+  .type-toggle button.selected-run { background: rgba(59,158,255,0.2); color: #3b9eff; }
+  .type-toggle button.selected-bike { background: rgba(245,166,35,0.2); color: #f5a623; }
+  .type-toggle button.selected-stairs { background: rgba(155,109,255,0.2); color: #9b6dff; }
+
+  .cardio-history-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cardio-history-entry:last-child { border-bottom: none; }
+
+  .cardio-entry-info { flex: 1; }
+  .cardio-entry-name { font-weight: 600; font-size: 0.95rem; }
+  .cardio-entry-detail { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
+
+  /* User switcher */
+  .user-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--surface);
+    padding: 0.6rem 2rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .user-bar-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .user-toggle {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .user-toggle button {
+    background: var(--input-bg);
+    color: var(--text-muted);
+    border: none;
+    border-radius: 0;
+    padding: 0.4rem 1.4rem;
+    font-size: 0.85rem;
+  }
+
+  .user-toggle button.active { background: var(--accent); color: white; }
+
   @media (max-width: 600px) {
+    .user-bar { padding: 0.6rem 1rem; }
     header { padding: 1rem; }
     .tabs { padding: 0 1rem; }
     .tab { padding: 0.6rem 1rem; font-size: 0.8rem; }
@@ -411,10 +510,19 @@
   </div>
 </header>
 
+<div class="user-bar">
+  <span class="user-bar-label">User</span>
+  <div class="user-toggle">
+    <button id="user-Pete" onclick="switchUser('Pete')">Pete</button>
+    <button id="user-Cathy" onclick="switchUser('Cathy')">Cathy</button>
+  </div>
+</div>
+
 <div class="tabs">
   <div class="tab active" data-tab="log">Log Workout</div>
   <div class="tab" data-tab="history">History</div>
   <div class="tab" data-tab="progress">Progress</div>
+  <div class="tab" data-tab="cardio">Cardio</div>
 </div>
 
 <main>
@@ -523,31 +631,182 @@
       <div id="exercise-history"></div>
     </div>
   </div>
+  <!-- CARDIO VIEW -->
+  <div id="cardio" class="view">
+    <div class="card">
+      <h2>Log Cardio</h2>
+      <div class="form-row">
+        <div class="form-group" style="flex:0;min-width:auto">
+          <label>Activity</label>
+          <div class="type-toggle">
+            <button id="type-run" class="selected-run" onclick="selectCardioType('Run')">&#127939; Run</button>
+            <button id="type-bike" onclick="selectCardioType('Bike')">&#128690; Bike</button>
+            <button id="type-stairs" onclick="selectCardioType('Stairs')">&#129692; Stairs</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="cardio-date">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label id="cardio-distance-label">Distance (miles)</label>
+          <input type="number" id="cardio-distance" placeholder="3.1" min="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Hours</label>
+          <input type="number" id="cardio-hours" placeholder="0" min="0" max="23">
+        </div>
+        <div class="form-group">
+          <label>Minutes</label>
+          <input type="number" id="cardio-minutes" placeholder="28" min="0" max="59">
+        </div>
+        <div class="form-group">
+          <label>Notes (optional)</label>
+          <input type="text" id="cardio-notes" placeholder="e.g. Central Park loop">
+        </div>
+        <div class="form-group" style="flex:0">
+          <label>&nbsp;</label>
+          <button class="btn-primary" onclick="logCardio()">Save</button>
+        </div>
+      </div>
+      <div id="cardio-pace-preview" style="font-size:0.85rem;color:var(--text-muted);margin-top:0.25rem"></div>
+    </div>
+
+    <div class="stats-grid" id="cardio-stats-grid" style="margin-bottom:1rem"></div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem">
+        <h2 style="margin-bottom:0">Activity History</h2>
+        <select id="cardio-filter" onchange="renderCardioView()" style="font-size:0.8rem;padding:0.3rem 0.6rem">
+          <option value="all">All</option>
+          <option value="Run">Runs only</option>
+          <option value="Bike">Rides only</option>
+          <option value="Stairs">Stairs only</option>
+        </select>
+      </div>
+      <div id="cardio-history-list">
+        <div class="empty-state"><div class="icon">&#127939;</div><p>No cardio logged yet</p></div>
+      </div>
+    </div>
+  </div>
 </main>
 
 <div class="toast" id="toast"></div>
 
 <script>
-  const STORAGE_KEY = 'gym_weight_tracker';
+  const USERS = ['Pete', 'Cathy'];
+  let currentUser = localStorage.getItem('gym_current_user') || 'Pete';
   let currentExercises = [];
+  const drafts = {}; // unsaved session per user, kept while the other user is selected
 
-  function loadData() {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { sessions: [] };
-    } catch {
-      return { sessions: [] };
+  function weightKey(user = currentUser) { return 'gym_weight_tracker_' + user; }
+  function cardioKey(user = currentUser) { return 'gym_cardio_tracker_' + user; }
+
+  // One-time migration: move pre-multi-user data into Pete's account
+  (function migrateLegacyData() {
+    const legacyWeight = localStorage.getItem('gym_weight_tracker');
+    if (legacyWeight && !localStorage.getItem('gym_weight_tracker_Pete')) {
+      localStorage.setItem('gym_weight_tracker_Pete', legacyWeight);
+      localStorage.removeItem('gym_weight_tracker');
     }
+    const legacyCardio = localStorage.getItem('gym_cardio_tracker');
+    if (legacyCardio && !localStorage.getItem('gym_cardio_tracker_Pete')) {
+      localStorage.setItem('gym_cardio_tracker_Pete', legacyCardio);
+      localStorage.removeItem('gym_cardio_tracker');
+    }
+  })();
+
+  // Read saved data. If it can't be read, set it aside under another key so the
+  // next save can't overwrite it, and return null.
+  function readStored(key, isValid) {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (isValid(parsed)) return parsed;
+    } catch {}
+    localStorage.removeItem(key);
+    localStorage.setItem(key + '_damaged_' + Date.now(), raw);
+    alert('Some saved data could not be read, so it will not show here. A copy has been kept in this browser and will not be overwritten.');
+    return null;
   }
 
-  function saveData(data) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+  function loadData(user = currentUser) {
+    const data = readStored(weightKey(user), d => isObject(d) && Array.isArray(d.sessions)) || { sessions: [] };
+    // Tolerate incomplete sessions left behind by an earlier damaged import
+    data.sessions = data.sessions.filter(isObject);
+    data.sessions.forEach(s => {
+      if (typeof s.date !== 'string') s.date = '';
+      s.exercises = Array.isArray(s.exercises) ? s.exercises.filter(e => isObject(e) && typeof e.name === 'string') : [];
+    });
+    return data;
   }
+
+  function saveData(data, user = currentUser) {
+    localStorage.setItem(weightKey(user), JSON.stringify(data));
+  }
+
+  function switchUser(user) {
+    if (user === currentUser) return;
+    const nameInput = document.getElementById('session-name');
+    const dateInput = document.getElementById('session-date');
+    drafts[currentUser] = { exercises: currentExercises, name: nameInput.value, date: dateInput.value };
+    currentUser = user;
+    localStorage.setItem('gym_current_user', user);
+    updateUserButtons();
+    // Bring back this user's own unsaved session, if they had one
+    const draft = drafts[user] || { exercises: [], name: '', date: localDateStr() };
+    currentExercises = draft.exercises;
+    nameInput.value = draft.name;
+    dateInput.value = draft.exercises.length ? draft.date : localDateStr();
+    renderCurrentExercises();
+    updateSuggestions();
+    renderActiveTab();
+    showToast('Switched to ' + user);
+  }
+
+  function renderActiveTab() {
+    const activeTab = document.querySelector('.tab.active').dataset.tab;
+    if (activeTab === 'history') renderHistory();
+    if (activeTab === 'progress') renderProgress();
+    if (activeTab === 'cardio') renderCardioView();
+  }
+
+  function updateUserButtons() {
+    USERS.forEach(u => {
+      const btn = document.getElementById('user-' + u);
+      if (btn) btn.className = u === currentUser ? 'active' : '';
+    });
+  }
+  updateUserButtons();
 
   function showToast(msg) {
     const t = document.getElementById('toast');
     t.textContent = msg;
     t.classList.add('show');
     setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // YYYY-MM-DD in the device's own time zone (toISOString would give the UTC date)
+  function localDateStr(d = new Date()) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // "Bench Press" and "bench  press" are the same exercise
+  function exerciseKey(name) { return name.trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+  // Map of exercise key -> name to show (the most recent spelling)
+  function exerciseNames(sessions) {
+    const names = new Map();
+    sessions.forEach(s => s.exercises.forEach(e => {
+      const key = exerciseKey(e.name);
+      if (!names.has(key)) names.set(key, e.name);
+    }));
+    return names;
   }
 
   function formatDate(dateStr) {
@@ -564,17 +823,16 @@
       document.getElementById(tab.dataset.tab).classList.add('active');
       if (tab.dataset.tab === 'history') renderHistory();
       if (tab.dataset.tab === 'progress') renderProgress();
+      if (tab.dataset.tab === 'cardio') renderCardioView();
     });
   });
 
   // Set default date to today
-  document.getElementById('session-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('session-date').value = localDateStr();
 
   // Exercise suggestions from past data
   function updateSuggestions() {
-    const data = loadData();
-    const exercises = new Set();
-    data.sessions.forEach(s => s.exercises.forEach(e => exercises.add(e.name)));
+    const exercises = exerciseNames(loadData().sessions);
     const dl = document.getElementById('exercise-suggestions');
     dl.innerHTML = '';
     exercises.forEach(name => {
@@ -678,7 +936,7 @@
     if (filter !== 'all') {
       const cutoff = new Date();
       cutoff.setDate(cutoff.getDate() - parseInt(filter));
-      const cutoffStr = cutoff.toISOString().split('T')[0];
+      const cutoffStr = localDateStr(cutoff);
       sessions = sessions.filter(s => s.date >= cutoffStr);
     }
 
@@ -735,8 +993,7 @@
     const totalSessions = sessions.length;
     const totalExercises = sessions.reduce((sum, s) => sum + s.exercises.length, 0);
     const totalVol = sessions.reduce((sum, s) => sum + s.exercises.reduce((v, e) => v + e.weight * e.reps * e.sets, 0), 0);
-    const uniqueExercises = new Set();
-    sessions.forEach(s => s.exercises.forEach(e => uniqueExercises.add(e.name)));
+    const uniqueExercises = exerciseNames(sessions);
 
     statsGrid.innerHTML = `
       <div class="stat-card"><div class="stat-value">${totalSessions}</div><div class="stat-label">Total Sessions</div></div>
@@ -746,24 +1003,25 @@
     `;
 
     // Personal Records
-    const prs = {};
+    const prs = new Map();
     sessions.forEach(s => {
       s.exercises.forEach(e => {
-        if (!prs[e.name] || e.weight > prs[e.name].weight) {
-          prs[e.name] = { weight: e.weight, date: s.date, reps: e.reps };
+        const key = exerciseKey(e.name);
+        if (!prs.has(key) || e.weight > prs.get(key).weight) {
+          prs.set(key, { weight: e.weight, date: s.date, reps: e.reps });
         }
       });
     });
 
     const prList = document.getElementById('pr-list');
-    const prEntries = Object.entries(prs).sort((a, b) => b[1].weight - a[1].weight);
+    const prEntries = [...prs].sort((a, b) => b[1].weight - a[1].weight);
     if (prEntries.length === 0) {
       prList.innerHTML = '<li class="empty-state"><p>No records yet</p></li>';
     } else {
-      prList.innerHTML = prEntries.map(([name, pr]) => `
+      prList.innerHTML = prEntries.map(([key, pr]) => `
         <li class="pr-item">
           <div>
-            <div class="pr-exercise">${esc(name)}</div>
+            <div class="pr-exercise">${esc(uniqueExercises.get(key))}</div>
             <div class="pr-date">${formatDate(pr.date)} &middot; ${pr.reps} reps</div>
           </div>
           <div class="pr-weight">${pr.weight} lbs</div>
@@ -775,13 +1033,13 @@
     const filterSelect = document.getElementById('progress-exercise-filter');
     const currentVal = filterSelect.value;
     filterSelect.innerHTML = '<option value="all">All Exercises</option>';
-    [...uniqueExercises].sort().forEach(name => {
+    [...uniqueExercises].sort((a, b) => a[0].localeCompare(b[0])).forEach(([key, name]) => {
       const opt = document.createElement('option');
-      opt.value = name;
+      opt.value = key;
       opt.textContent = name;
       filterSelect.appendChild(opt);
     });
-    if ([...uniqueExercises].includes(currentVal)) filterSelect.value = currentVal;
+    if (uniqueExercises.has(currentVal)) filterSelect.value = currentVal;
 
     renderExerciseHistory();
   }
@@ -791,27 +1049,29 @@
     const container = document.getElementById('exercise-history');
     const filter = document.getElementById('progress-exercise-filter').value;
 
-    const exerciseMap = {};
+    const names = exerciseNames(data.sessions);
+    const exerciseMap = new Map();
     data.sessions.forEach(s => {
       s.exercises.forEach(e => {
-        if (filter !== 'all' && e.name !== filter) return;
-        if (!exerciseMap[e.name]) exerciseMap[e.name] = [];
-        exerciseMap[e.name].push({ date: s.date, weight: e.weight, reps: e.reps, sets: e.sets });
+        const key = exerciseKey(e.name);
+        if (filter !== 'all' && key !== filter) return;
+        if (!exerciseMap.has(key)) exerciseMap.set(key, []);
+        exerciseMap.get(key).push({ date: s.date, weight: e.weight, reps: e.reps, sets: e.sets });
       });
     });
 
-    const entries = Object.entries(exerciseMap).sort((a, b) => a[0].localeCompare(b[0]));
+    const entries = [...exerciseMap].sort((a, b) => a[0].localeCompare(b[0]));
     if (entries.length === 0) {
       container.innerHTML = '<div class="empty-state"><p>No exercise data yet</p></div>';
       return;
     }
 
-    container.innerHTML = entries.map(([name, records]) => {
+    container.innerHTML = entries.map(([key, records]) => {
       records.sort((a, b) => a.date.localeCompare(b.date));
       const maxWeight = Math.max(...records.map(r => r.weight));
       return `
         <div class="exercise-history-card">
-          <div class="history-exercise-name">${esc(name)}</div>
+          <div class="history-exercise-name">${esc(names.get(key))}</div>
           <ul class="history-entries">
             ${records.map(r => `
               <li class="history-entry">
@@ -828,16 +1088,49 @@
     }).join('');
   }
 
-  // Export / Import
+  // Export / Import (per user; includes cardio)
   function exportData() {
-    const data = loadData();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const payload = {
+      user: currentUser,
+      sessions: loadData().sessions,
+      cardio: loadCardioData()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'gym-tracker-data.json';
+    a.download = 'gym-tracker-' + currentUser + '.json';
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast('Data exported');
+    showToast('Data exported for ' + currentUser);
+  }
+
+  function isNumber(v, min) { return typeof v === 'number' && isFinite(v) && v >= min; }
+  function isDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }
+
+  function isValidSession(s) {
+    return isObject(s) && isNumber(s.id, 0) && isDate(s.date) && Array.isArray(s.exercises) &&
+      s.exercises.every(e => isObject(e) && typeof e.name === 'string' &&
+        isNumber(e.weight, 0) && isNumber(e.reps, 1) && isNumber(e.sets, 1));
+  }
+
+  function isValidCardio(c) {
+    return isObject(c) && isNumber(c.id, 0) && isDate(c.date) && ['Run', 'Bike', 'Stairs'].includes(c.type) &&
+      isNumber(c.distance, 0) && c.distance > 0 && isNumber(c.durationMins, 0) && c.durationMins > 0;
+  }
+
+  // Add the valid, not-yet-present entries to `existing`; returns counts
+  function mergeEntries(existing, incoming, isValid) {
+    const ids = new Set(existing.map(x => x.id));
+    let added = 0, skipped = 0;
+    incoming.forEach(x => {
+      if (!isValid(x)) { skipped++; return; }
+      if (ids.has(x.id)) return;
+      ids.add(x.id);
+      existing.push(x);
+      added++;
+    });
+    existing.sort((a, b) => b.date.localeCompare(a.date));
+    return { added, skipped };
   }
 
   function importData(event) {
@@ -847,23 +1140,31 @@
     reader.onload = function(e) {
       try {
         const imported = JSON.parse(e.target.result);
-        if (!imported.sessions || !Array.isArray(imported.sessions)) {
+        if (!isObject(imported) || !Array.isArray(imported.sessions)) {
           showToast('Invalid file format');
           return;
         }
-        const data = loadData();
-        const existingIds = new Set(data.sessions.map(s => s.id));
-        let added = 0;
-        imported.sessions.forEach(s => {
-          if (!existingIds.has(s.id)) {
-            data.sessions.push(s);
-            added++;
-          }
-        });
-        data.sessions.sort((a, b) => b.date.localeCompare(a.date));
-        saveData(data);
+
+        // The backup goes to the person it belongs to, not to whoever is selected
+        const known = USERS.includes(imported.user);
+        const user = known ? imported.user : currentUser;
+        if (!known && !confirm(`This backup doesn't say whose it is. Import it into ${user}'s data?`)) return;
+        if (known && user !== currentUser &&
+            !confirm(`This is ${user}'s backup, but ${currentUser} is selected. Import it into ${user}'s data?`)) return;
+
+        const data = loadData(user);
+        const weights = mergeEntries(data.sessions, imported.sessions, isValidSession);
+        const cardio = loadCardioData(user);
+        const cardioResult = mergeEntries(cardio, Array.isArray(imported.cardio) ? imported.cardio : [], isValidCardio);
+        if (weights.added) saveData(data, user);
+        if (cardioResult.added) saveCardioData(cardio, user);
+
         updateSuggestions();
-        showToast(`Imported ${added} session${added !== 1 ? 's' : ''}`);
+        renderActiveTab();
+        const skipped = weights.skipped + cardioResult.skipped;
+        showToast(`Imported ${weights.added} session${weights.added !== 1 ? 's' : ''}` +
+          (cardioResult.added ? ` + ${cardioResult.added} cardio` : '') + ' into ' + user +
+          (skipped ? ` (${skipped} damaged skipped)` : ''));
       } catch {
         showToast('Error reading file');
       }
@@ -878,6 +1179,187 @@
       if (e.key === 'Enter') addExercise();
     });
   });
+
+  // ---- CARDIO ----
+  let selectedCardioType = 'Run';
+
+  document.getElementById('cardio-date').value = localDateStr();
+
+  function loadCardioData(user = currentUser) {
+    return readStored(cardioKey(user), Array.isArray) || [];
+  }
+
+  function saveCardioData(arr, user = currentUser) {
+    localStorage.setItem(cardioKey(user), JSON.stringify(arr));
+  }
+
+  function selectCardioType(type) {
+    selectedCardioType = type;
+    document.getElementById('type-run').className = type === 'Run' ? 'selected-run' : '';
+    document.getElementById('type-bike').className = type === 'Bike' ? 'selected-bike' : '';
+    document.getElementById('type-stairs').className = type === 'Stairs' ? 'selected-stairs' : '';
+    const label = document.getElementById('cardio-distance-label');
+    const distInput = document.getElementById('cardio-distance');
+    if (type === 'Stairs') {
+      label.textContent = 'Floors';
+      distInput.placeholder = '50';
+      distInput.step = '1';
+    } else {
+      label.textContent = 'Distance (miles)';
+      distInput.placeholder = '3.1';
+      distInput.step = '0.01';
+    }
+    updatePacePreview();
+  }
+
+  function updatePacePreview() {
+    const dist = parseFloat(document.getElementById('cardio-distance').value);
+    const hrs = parseFloat(document.getElementById('cardio-hours').value) || 0;
+    const mins = parseFloat(document.getElementById('cardio-minutes').value) || 0;
+    const totalMins = hrs * 60 + mins;
+    const el = document.getElementById('cardio-pace-preview');
+    if (dist > 0 && totalMins > 0) {
+      if (selectedCardioType === 'Run') {
+        el.textContent = 'Pace: ' + formatPace(totalMins / dist) + ' /mi';
+      } else if (selectedCardioType === 'Bike') {
+        el.textContent = 'Avg speed: ' + ((dist / totalMins) * 60).toFixed(1) + ' mph';
+      } else {
+        el.textContent = 'Rate: ' + (dist / totalMins).toFixed(1) + ' floors/min';
+      }
+    } else {
+      el.textContent = '';
+    }
+  }
+
+  ['cardio-distance', 'cardio-hours', 'cardio-minutes'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updatePacePreview);
+  });
+
+  function formatPace(minsPerMile) {
+    const totalSecs = Math.round(minsPerMile * 60);
+    const m = Math.floor(totalSecs / 60);
+    const s = totalSecs % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  }
+
+  function formatDuration(totalMins) {
+    const h = Math.floor(totalMins / 60);
+    const m = Math.floor(totalMins % 60);
+    const s = Math.round((totalMins * 60) % 60);
+    if (h > 0) return `${h}h ${m}m`;
+    if (s > 0) return `${m}m ${s}s`;
+    return `${m}m`;
+  }
+
+  function logCardio() {
+    const date = document.getElementById('cardio-date').value;
+    const distance = parseFloat(document.getElementById('cardio-distance').value);
+    const hours = parseFloat(document.getElementById('cardio-hours').value) || 0;
+    const minutes = parseFloat(document.getElementById('cardio-minutes').value) || 0;
+    const notes = document.getElementById('cardio-notes').value.trim();
+    const totalMins = hours * 60 + minutes;
+
+    if (!date) { showToast('Select a date'); return; }
+    if (isNaN(distance) || distance <= 0) { showToast(selectedCardioType === 'Stairs' ? 'Enter number of floors' : 'Enter a valid distance'); return; }
+    if (totalMins <= 0) { showToast('Enter a duration'); return; }
+
+    const entries = loadCardioData();
+    entries.push({ id: Date.now(), date, type: selectedCardioType, distance, durationMins: totalMins, notes });
+    entries.sort((a, b) => b.date.localeCompare(a.date));
+    saveCardioData(entries);
+
+    document.getElementById('cardio-distance').value = '';
+    document.getElementById('cardio-hours').value = '';
+    document.getElementById('cardio-minutes').value = '';
+    document.getElementById('cardio-notes').value = '';
+    document.getElementById('cardio-pace-preview').textContent = '';
+    showToast('Cardio logged!');
+    renderCardioView();
+  }
+
+  function deleteCardio(id) {
+    if (!confirm('Delete this activity?')) return;
+    const entries = loadCardioData().filter(e => e.id !== id);
+    saveCardioData(entries);
+    renderCardioView();
+    showToast('Activity deleted');
+  }
+
+  function renderCardioView() {
+    const allEntries = loadCardioData();
+    const filter = document.getElementById('cardio-filter').value;
+    const entries = filter === 'all' ? allEntries : allEntries.filter(e => e.type === filter);
+
+    // Stats
+    const runs = allEntries.filter(e => e.type === 'Run');
+    const rides = allEntries.filter(e => e.type === 'Bike');
+    const stairs = allEntries.filter(e => e.type === 'Stairs');
+    const totalRunMiles = runs.reduce((s, e) => s + e.distance, 0);
+    const totalBikeMiles = rides.reduce((s, e) => s + e.distance, 0);
+    const totalFloors = stairs.reduce((s, e) => s + e.distance, 0);
+
+    const bestRunPace = runs.length
+      ? Math.min(...runs.map(e => e.durationMins / e.distance))
+      : null;
+    const bestBikeSpeed = rides.length
+      ? Math.max(...rides.map(e => (e.distance / e.durationMins) * 60))
+      : null;
+    const bestStairRate = stairs.length
+      ? Math.max(...stairs.map(e => e.distance / e.durationMins))
+      : null;
+
+    document.getElementById('cardio-stats-grid').innerHTML = `
+      <div class="stat-card"><div class="stat-value" style="color:#3b9eff">${runs.length}</div><div class="stat-label">Total Runs</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:#f5a623">${rides.length}</div><div class="stat-label">Total Rides</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:#9b6dff">${stairs.length}</div><div class="stat-label">Stair Sessions</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:#3b9eff">${totalRunMiles.toFixed(1)}</div><div class="stat-label">Miles Run</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:#f5a623">${totalBikeMiles.toFixed(1)}</div><div class="stat-label">Miles Biked</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:#9b6dff">${totalFloors.toFixed(0)}</div><div class="stat-label">Floors Climbed</div></div>
+      ${bestRunPace ? `<div class="stat-card"><div class="stat-value" style="color:#3b9eff;font-size:1.5rem">${formatPace(bestRunPace)}</div><div class="stat-label">Best Run Pace</div></div>` : ''}
+      ${bestBikeSpeed ? `<div class="stat-card"><div class="stat-value" style="color:#f5a623;font-size:1.5rem">${bestBikeSpeed.toFixed(1)}</div><div class="stat-label">Best Speed (mph)</div></div>` : ''}
+      ${bestStairRate ? `<div class="stat-card"><div class="stat-value" style="color:#9b6dff;font-size:1.5rem">${bestStairRate.toFixed(1)}</div><div class="stat-label">Best Rate (fl/min)</div></div>` : ''}
+    `;
+
+    // History
+    const container = document.getElementById('cardio-history-list');
+    if (entries.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="icon">&#127939;</div><p>No activities recorded yet</p></div>';
+      return;
+    }
+
+    container.innerHTML = entries.map(e => {
+      let metric, amount, typeClass, icon;
+      if (e.type === 'Run') {
+        metric = formatPace(e.durationMins / e.distance) + ' /mi';
+        amount = e.distance + ' mi';
+        typeClass = 'run'; icon = '&#127939;';
+      } else if (e.type === 'Bike') {
+        metric = ((e.distance / e.durationMins) * 60).toFixed(1) + ' mph';
+        amount = e.distance + ' mi';
+        typeClass = 'bike'; icon = '&#128690;';
+      } else {
+        metric = (e.distance / e.durationMins).toFixed(1) + ' fl/min';
+        amount = e.distance + ' floors';
+        typeClass = 'stairs'; icon = '&#129692;';
+      }
+      return `
+        <div class="cardio-history-entry">
+          <div class="cardio-entry-info">
+            <div class="cardio-entry-name">
+              ${icon} ${amount}
+              <span class="activity-tag ${typeClass}">${e.type}</span>
+            </div>
+            <div class="cardio-entry-detail">
+              ${formatDate(e.date)} &middot; ${formatDuration(e.durationMins)} &middot; ${metric}
+              ${e.notes ? ' &middot; ' + esc(e.notes) : ''}
+            </div>
+          </div>
+          <div class="cardio-metric ${typeClass}">${metric}</div>
+          <button class="delete-session" onclick="deleteCardio(${e.id})">&#10005;</button>
+        </div>
+      `;
+    }).join('');
+  }
 </script>
 </body>
 </html>
