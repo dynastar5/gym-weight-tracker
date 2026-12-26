@@ -388,9 +388,6 @@
   .delete-session:hover { color: var(--accent); }
 
   /* Cardio styles */
-  --cardio-run: #3b9eff;
-  --cardio-bike: #f5a623;
-
   .activity-tag {
     display: inline-block;
     font-size: 0.7rem;
@@ -702,9 +699,10 @@
   const USERS = ['Pete', 'Cathy'];
   let currentUser = localStorage.getItem('gym_current_user') || 'Pete';
   let currentExercises = [];
+  const drafts = {}; // unsaved session per user, kept while the other user is selected
 
-  function weightKey() { return 'gym_weight_tracker_' + currentUser; }
-  function cardioKey() { return 'gym_cardio_tracker_' + currentUser; }
+  function weightKey(user = currentUser) { return 'gym_weight_tracker_' + user; }
+  function cardioKey(user = currentUser) { return 'gym_cardio_tracker_' + user; }
 
   // One-time migration: move pre-multi-user data into Pete's account
   (function migrateLegacyData() {
@@ -720,33 +718,62 @@
     }
   })();
 
-  function loadData() {
+  // Read saved data. If it can't be read, set it aside under another key so the
+  // next save can't overwrite it, and return null.
+  function readStored(key, isValid) {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
     try {
-      return JSON.parse(localStorage.getItem(weightKey())) || { sessions: [] };
-    } catch {
-      return { sessions: [] };
-    }
+      const parsed = JSON.parse(raw);
+      if (isValid(parsed)) return parsed;
+    } catch {}
+    localStorage.removeItem(key);
+    localStorage.setItem(key + '_damaged_' + Date.now(), raw);
+    alert('Some saved data could not be read, so it will not show here. A copy has been kept in this browser and will not be overwritten.');
+    return null;
   }
 
-  function saveData(data) {
-    localStorage.setItem(weightKey(), JSON.stringify(data));
+  function isObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+  function loadData(user = currentUser) {
+    const data = readStored(weightKey(user), d => isObject(d) && Array.isArray(d.sessions)) || { sessions: [] };
+    // Tolerate incomplete sessions left behind by an earlier damaged import
+    data.sessions = data.sessions.filter(isObject);
+    data.sessions.forEach(s => {
+      if (typeof s.date !== 'string') s.date = '';
+      s.exercises = Array.isArray(s.exercises) ? s.exercises.filter(e => isObject(e) && typeof e.name === 'string') : [];
+    });
+    return data;
+  }
+
+  function saveData(data, user = currentUser) {
+    localStorage.setItem(weightKey(user), JSON.stringify(data));
   }
 
   function switchUser(user) {
     if (user === currentUser) return;
+    const nameInput = document.getElementById('session-name');
+    const dateInput = document.getElementById('session-date');
+    drafts[currentUser] = { exercises: currentExercises, name: nameInput.value, date: dateInput.value };
     currentUser = user;
     localStorage.setItem('gym_current_user', user);
     updateUserButtons();
-    // Reset any unsaved in-progress session (belongs to previous user)
-    currentExercises = [];
+    // Bring back this user's own unsaved session, if they had one
+    const draft = drafts[user] || { exercises: [], name: '', date: localDateStr() };
+    currentExercises = draft.exercises;
+    nameInput.value = draft.name;
+    dateInput.value = draft.exercises.length ? draft.date : localDateStr();
     renderCurrentExercises();
-    document.getElementById('session-name').value = '';
     updateSuggestions();
+    renderActiveTab();
+    showToast('Switched to ' + user);
+  }
+
+  function renderActiveTab() {
     const activeTab = document.querySelector('.tab.active').dataset.tab;
     if (activeTab === 'history') renderHistory();
     if (activeTab === 'progress') renderProgress();
     if (activeTab === 'cardio') renderCardioView();
-    showToast('Switched to ' + user);
   }
 
   function updateUserButtons() {
@@ -762,6 +789,24 @@
     t.textContent = msg;
     t.classList.add('show');
     setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // YYYY-MM-DD in the device's own time zone (toISOString would give the UTC date)
+  function localDateStr(d = new Date()) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // "Bench Press" and "bench  press" are the same exercise
+  function exerciseKey(name) { return name.trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+  // Map of exercise key -> name to show (the most recent spelling)
+  function exerciseNames(sessions) {
+    const names = new Map();
+    sessions.forEach(s => s.exercises.forEach(e => {
+      const key = exerciseKey(e.name);
+      if (!names.has(key)) names.set(key, e.name);
+    }));
+    return names;
   }
 
   function formatDate(dateStr) {
@@ -783,13 +828,11 @@
   });
 
   // Set default date to today
-  document.getElementById('session-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('session-date').value = localDateStr();
 
   // Exercise suggestions from past data
   function updateSuggestions() {
-    const data = loadData();
-    const exercises = new Set();
-    data.sessions.forEach(s => s.exercises.forEach(e => exercises.add(e.name)));
+    const exercises = exerciseNames(loadData().sessions);
     const dl = document.getElementById('exercise-suggestions');
     dl.innerHTML = '';
     exercises.forEach(name => {
@@ -893,7 +936,7 @@
     if (filter !== 'all') {
       const cutoff = new Date();
       cutoff.setDate(cutoff.getDate() - parseInt(filter));
-      const cutoffStr = cutoff.toISOString().split('T')[0];
+      const cutoffStr = localDateStr(cutoff);
       sessions = sessions.filter(s => s.date >= cutoffStr);
     }
 
@@ -950,8 +993,7 @@
     const totalSessions = sessions.length;
     const totalExercises = sessions.reduce((sum, s) => sum + s.exercises.length, 0);
     const totalVol = sessions.reduce((sum, s) => sum + s.exercises.reduce((v, e) => v + e.weight * e.reps * e.sets, 0), 0);
-    const uniqueExercises = new Set();
-    sessions.forEach(s => s.exercises.forEach(e => uniqueExercises.add(e.name)));
+    const uniqueExercises = exerciseNames(sessions);
 
     statsGrid.innerHTML = `
       <div class="stat-card"><div class="stat-value">${totalSessions}</div><div class="stat-label">Total Sessions</div></div>
@@ -961,24 +1003,25 @@
     `;
 
     // Personal Records
-    const prs = {};
+    const prs = new Map();
     sessions.forEach(s => {
       s.exercises.forEach(e => {
-        if (!prs[e.name] || e.weight > prs[e.name].weight) {
-          prs[e.name] = { weight: e.weight, date: s.date, reps: e.reps };
+        const key = exerciseKey(e.name);
+        if (!prs.has(key) || e.weight > prs.get(key).weight) {
+          prs.set(key, { weight: e.weight, date: s.date, reps: e.reps });
         }
       });
     });
 
     const prList = document.getElementById('pr-list');
-    const prEntries = Object.entries(prs).sort((a, b) => b[1].weight - a[1].weight);
+    const prEntries = [...prs].sort((a, b) => b[1].weight - a[1].weight);
     if (prEntries.length === 0) {
       prList.innerHTML = '<li class="empty-state"><p>No records yet</p></li>';
     } else {
-      prList.innerHTML = prEntries.map(([name, pr]) => `
+      prList.innerHTML = prEntries.map(([key, pr]) => `
         <li class="pr-item">
           <div>
-            <div class="pr-exercise">${esc(name)}</div>
+            <div class="pr-exercise">${esc(uniqueExercises.get(key))}</div>
             <div class="pr-date">${formatDate(pr.date)} &middot; ${pr.reps} reps</div>
           </div>
           <div class="pr-weight">${pr.weight} lbs</div>
@@ -990,13 +1033,13 @@
     const filterSelect = document.getElementById('progress-exercise-filter');
     const currentVal = filterSelect.value;
     filterSelect.innerHTML = '<option value="all">All Exercises</option>';
-    [...uniqueExercises].sort().forEach(name => {
+    [...uniqueExercises].sort((a, b) => a[0].localeCompare(b[0])).forEach(([key, name]) => {
       const opt = document.createElement('option');
-      opt.value = name;
+      opt.value = key;
       opt.textContent = name;
       filterSelect.appendChild(opt);
     });
-    if ([...uniqueExercises].includes(currentVal)) filterSelect.value = currentVal;
+    if (uniqueExercises.has(currentVal)) filterSelect.value = currentVal;
 
     renderExerciseHistory();
   }
@@ -1006,27 +1049,29 @@
     const container = document.getElementById('exercise-history');
     const filter = document.getElementById('progress-exercise-filter').value;
 
-    const exerciseMap = {};
+    const names = exerciseNames(data.sessions);
+    const exerciseMap = new Map();
     data.sessions.forEach(s => {
       s.exercises.forEach(e => {
-        if (filter !== 'all' && e.name !== filter) return;
-        if (!exerciseMap[e.name]) exerciseMap[e.name] = [];
-        exerciseMap[e.name].push({ date: s.date, weight: e.weight, reps: e.reps, sets: e.sets });
+        const key = exerciseKey(e.name);
+        if (filter !== 'all' && key !== filter) return;
+        if (!exerciseMap.has(key)) exerciseMap.set(key, []);
+        exerciseMap.get(key).push({ date: s.date, weight: e.weight, reps: e.reps, sets: e.sets });
       });
     });
 
-    const entries = Object.entries(exerciseMap).sort((a, b) => a[0].localeCompare(b[0]));
+    const entries = [...exerciseMap].sort((a, b) => a[0].localeCompare(b[0]));
     if (entries.length === 0) {
       container.innerHTML = '<div class="empty-state"><p>No exercise data yet</p></div>';
       return;
     }
 
-    container.innerHTML = entries.map(([name, records]) => {
+    container.innerHTML = entries.map(([key, records]) => {
       records.sort((a, b) => a.date.localeCompare(b.date));
       const maxWeight = Math.max(...records.map(r => r.weight));
       return `
         <div class="exercise-history-card">
-          <div class="history-exercise-name">${esc(name)}</div>
+          <div class="history-exercise-name">${esc(names.get(key))}</div>
           <ul class="history-entries">
             ${records.map(r => `
               <li class="history-entry">
@@ -1059,6 +1104,35 @@
     showToast('Data exported for ' + currentUser);
   }
 
+  function isNumber(v, min) { return typeof v === 'number' && isFinite(v) && v >= min; }
+  function isDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }
+
+  function isValidSession(s) {
+    return isObject(s) && isNumber(s.id, 0) && isDate(s.date) && Array.isArray(s.exercises) &&
+      s.exercises.every(e => isObject(e) && typeof e.name === 'string' &&
+        isNumber(e.weight, 0) && isNumber(e.reps, 1) && isNumber(e.sets, 1));
+  }
+
+  function isValidCardio(c) {
+    return isObject(c) && isNumber(c.id, 0) && isDate(c.date) && ['Run', 'Bike', 'Stairs'].includes(c.type) &&
+      isNumber(c.distance, 0) && c.distance > 0 && isNumber(c.durationMins, 0) && c.durationMins > 0;
+  }
+
+  // Add the valid, not-yet-present entries to `existing`; returns counts
+  function mergeEntries(existing, incoming, isValid) {
+    const ids = new Set(existing.map(x => x.id));
+    let added = 0, skipped = 0;
+    incoming.forEach(x => {
+      if (!isValid(x)) { skipped++; return; }
+      if (ids.has(x.id)) return;
+      ids.add(x.id);
+      existing.push(x);
+      added++;
+    });
+    existing.sort((a, b) => b.date.localeCompare(a.date));
+    return { added, skipped };
+  }
+
   function importData(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -1066,37 +1140,31 @@
     reader.onload = function(e) {
       try {
         const imported = JSON.parse(e.target.result);
-        if (!imported.sessions || !Array.isArray(imported.sessions)) {
+        if (!isObject(imported) || !Array.isArray(imported.sessions)) {
           showToast('Invalid file format');
           return;
         }
-        // Merge weight sessions into current user
-        const data = loadData();
-        const existingIds = new Set(data.sessions.map(s => s.id));
-        let added = 0;
-        imported.sessions.forEach(s => {
-          if (!existingIds.has(s.id)) {
-            data.sessions.push(s);
-            added++;
-          }
-        });
-        data.sessions.sort((a, b) => b.date.localeCompare(a.date));
-        saveData(data);
 
-        // Merge cardio (optional) into current user
-        let cardioAdded = 0;
-        if (Array.isArray(imported.cardio)) {
-          const cardio = loadCardioData();
-          const cIds = new Set(cardio.map(c => c.id));
-          imported.cardio.forEach(c => {
-            if (!cIds.has(c.id)) { cardio.push(c); cardioAdded++; }
-          });
-          cardio.sort((a, b) => b.date.localeCompare(a.date));
-          saveCardioData(cardio);
-        }
+        // The backup goes to the person it belongs to, not to whoever is selected
+        const known = USERS.includes(imported.user);
+        const user = known ? imported.user : currentUser;
+        if (!known && !confirm(`This backup doesn't say whose it is. Import it into ${user}'s data?`)) return;
+        if (known && user !== currentUser &&
+            !confirm(`This is ${user}'s backup, but ${currentUser} is selected. Import it into ${user}'s data?`)) return;
+
+        const data = loadData(user);
+        const weights = mergeEntries(data.sessions, imported.sessions, isValidSession);
+        const cardio = loadCardioData(user);
+        const cardioResult = mergeEntries(cardio, Array.isArray(imported.cardio) ? imported.cardio : [], isValidCardio);
+        if (weights.added) saveData(data, user);
+        if (cardioResult.added) saveCardioData(cardio, user);
 
         updateSuggestions();
-        showToast(`Imported ${added} session${added !== 1 ? 's' : ''}` + (cardioAdded ? ` + ${cardioAdded} cardio` : '') + ' into ' + currentUser);
+        renderActiveTab();
+        const skipped = weights.skipped + cardioResult.skipped;
+        showToast(`Imported ${weights.added} session${weights.added !== 1 ? 's' : ''}` +
+          (cardioResult.added ? ` + ${cardioResult.added} cardio` : '') + ' into ' + user +
+          (skipped ? ` (${skipped} damaged skipped)` : ''));
       } catch {
         showToast('Error reading file');
       }
@@ -1115,14 +1183,14 @@
   // ---- CARDIO ----
   let selectedCardioType = 'Run';
 
-  document.getElementById('cardio-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('cardio-date').value = localDateStr();
 
-  function loadCardioData() {
-    try { return JSON.parse(localStorage.getItem(cardioKey())) || []; } catch { return []; }
+  function loadCardioData(user = currentUser) {
+    return readStored(cardioKey(user), Array.isArray) || [];
   }
 
-  function saveCardioData(arr) {
-    localStorage.setItem(cardioKey(), JSON.stringify(arr));
+  function saveCardioData(arr, user = currentUser) {
+    localStorage.setItem(cardioKey(user), JSON.stringify(arr));
   }
 
   function selectCardioType(type) {
@@ -1168,8 +1236,9 @@
   });
 
   function formatPace(minsPerMile) {
-    const m = Math.floor(minsPerMile);
-    const s = Math.round((minsPerMile - m) * 60);
+    const totalSecs = Math.round(minsPerMile * 60);
+    const m = Math.floor(totalSecs / 60);
+    const s = totalSecs % 60;
     return `${m}:${s.toString().padStart(2, '0')}`;
   }
 
